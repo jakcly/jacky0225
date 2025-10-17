@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>才朔社保 - 小程序原型 (最终优化版)</title>
+    <style>
+        /* --- 全局样式 (修改主色调为橙黄) --- */
+        :root {
+            --primary-color: #FF9900;
+            --accent-color: #FF6600;
+            --bg-color: #fef8f0;
+            --card-bg-color: #ffffff;
+            --text-color: #333333;
+            --text-light-color: #888888;
+            --border-color: #ffe6cc;
+        }
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background-color: var(--bg-color); color: var(--text-color); padding-bottom: 70px; }
+        .page { display: none; min-height: 100vh; animation: fadeIn 0.3s ease-in-out; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .header { background-color: var(--primary-color); color: white; padding: 15px; text-align: center; font-size: 18px; font-weight: 500; position: sticky; top: 0; z-index: 10; }
+        .header .back-btn { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-size: 24px; font-weight: bold; color: white; text-decoration: none; }
+        .card { background-color: var(--card-bg-color); border-radius: 12px; margin: 15px; padding: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .list-group .list-item { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--border-color); cursor: pointer; }
+        .list-group .list-item:last-child { border-bottom: none; }
+        .list-item .item-title { font-size: 16px; }
+        .list-item .item-arrow::after { content: '>'; color: #cccccc; font-weight: bold; }
+        .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 8px; background-color: var(--primary-color); color: white; font-size: 16px; font-weight: 500; text-align: center; cursor: pointer; box-sizing: border-box; text-decoration: none; }
+        .btn-secondary { background-color: var(--card-bg-color); color: var(--primary-color); border: 1px solid var(--primary-color); }
+        .btn-small { display: inline-block; width: auto; padding: 6px 12px; font-size: 12px; }
+        .form-group { padding: 12px 0; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .form-group:last-child { border-bottom: none; }
+        .form-group label { font-size: 16px; color: var(--text-light-color); }
+        .form-group input, .form-group select { border: none; text-align: right; font-size: 16px; outline: none; color: var(--text-color); width: 120px; }
+        .form-group .value-display { font-size: 16px; color: var(--text-color); }
+        .toggle-switch { display: flex; }
+        .toggle-switch .toggle-btn { padding: 6px 16px; border: 1px solid var(--primary-color); color: var(--primary-color); cursor: pointer; }
+        .toggle-switch .toggle-btn:first-child { border-radius: 6px 0 0 6px; }
+        .toggle-switch .toggle-btn:last-child { border-radius: 0 6px 6px 0; }
+        .toggle-switch .toggle-btn.active { background-color: var(--primary-color); color: white; }
+        .hint-text { font-size: 12px; color: var(--primary-color); background-color: #fff3e0; padding: 2px 6px; border-radius: 4px; margin-left: 8px; }
+        .month-selector { display: none; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .month-selector.expanded { display: flex; }
+        .month-option { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .month-option.selected { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .month-toggle { color: var(--primary-color); font-size: 14px; cursor: pointer; }
+        .checkbox-container { display: flex; align-items: center; margin: 15px 0; }
+        .checkbox-container input { margin-right: 8px; }
+        .service-fee-note { font-size: 12px; color: var(--text-light-color); margin-top: 5px; }
+
+        /* --- 底部导航栏 --- */
+        .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; height: 60px; background-color: var(--card-bg-color); border-top: 1px solid var(--border-color); display: flex; justify-content: space-around; align-items: center; z-index: 100; }
+        .tab-item { display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--text-light-color); cursor: pointer; }
+        .tab-item .icon { font-size: 24px; margin-bottom: 2px; }
+        .tab-item.active { color: var(--primary-color); }
+
+        /* --- 首页特定样式 --- */
+        #page-home .title-banner { background: linear-gradient(135deg, var(--primary-color), #FFCC66); padding: 20px; color: white; text-align: center; }
+        #page-home .title-banner h1 { margin: 0; font-size: 22px; }
+        #page-home .title-banner p { margin: 5px 0 0; opacity: 0.8; }
+        #page-home .icon-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; text-align: center; }
+        #page-home .icon-grid .icon-item { font-size: 14px; cursor: pointer; }
+        #page-home .icon-grid .icon-item div { font-size: 32px; line-height: 50px; width: 50px; height: 50px; background-color: #fff3e0; color: var(--primary-color); border-radius: 50%; margin: 0 auto 8px; }
+        #page-home .policy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        #page-home .policy-card { padding: 20px; border-radius: 8px; font-size: 16px; font-weight: 500; cursor: pointer;}
+        .policy-card.buy-house { background-color: #fff3e0; color: #fb8c00; }
+        .policy-card.buy-car { background-color: #e3f2fd; color: #1e88e5; }
+        .policy-card.school { background-color: #ede7f6; color: #5e35b1; }
+        .policy-card.pension { background-color: #e0f2f1; color: #00897b; }
+        .deadline-notice { margin: 15px; padding: 10px 15px; background-color: #fffbe6; border: 1px solid #ffe58f; border-radius: 8px; color: #d46b08; display: flex; align-items: center; font-size: 14px; }
+        .ticker-wrap { background-color: #fff3e0; color: var(--primary-color); padding: 8px 15px; margin: 0 15px; border-radius: 20px; overflow: hidden; white-space: nowrap; box-sizing: border-box; }
+        .ticker { display: inline-block; padding-left: 100%; animation: ticker 15s linear infinite; }
+        @keyframes ticker { 0% { transform: translate(0, 0); } 100% { transform: translate(-200%, 0); } }
+        .promo-banner { margin: 15px; border-radius: 12px; overflow: hidden; }
+        .promo-banner img { width: 100%; display: block; height: 120px; object-fit: cover; }
+        .advantages-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; text-align: center; }
+        .advantage-item { background-color: var(--bg-color); padding: 15px; border-radius: 8px; }
+        .advantage-item .icon { font-size: 28px; }
+        .advantage-item h4 { margin: 10px 0 5px; }
+        .advantage-item p { margin: 0; font-size: 12px; color: var(--text-light-color); }
+        
+        /* --- 我的页面特定样式 --- */
+        #page-me .user-header { background: linear-gradient(135deg, #FF9900, #FF6600); color: white; padding: 30px 20px; display: flex; align-items: center; border-radius: 0 0 20px 20px; }
+        #page-me .user-header img { width: 60px; height: 60px; border-radius: 50%; border: 2px solid white; margin-right: 15px; object-fit: cover; }
+        #page-me .user-info h3 { margin: 0; font-size: 20px; }
+        #page-me .user-info p { margin: 5px 0 0; opacity: 0.7; }
+        #page-me .asset-grid { display: flex; justify-content: space-around; text-align: center; font-size: 14px; cursor: pointer; }
+        #page-me .order-status { display: flex; justify-content: space-around; text-align: center; }
+        #page-me .order-status .status-item { font-size: 14px; cursor: pointer; }
+        #page-me .order-status .status-item div { font-size: 28px; margin-bottom: 5px; }
+        
+        /* --- 待支付订单页面样式 --- */
+        .order-card { border: 1px solid var(--border-color); padding: 15px; border-radius: 8px; margin-bottom: 15px; cursor: pointer; }
+        .order-card-header { display: flex; justify-content: space-between; align-items: center; font-weight: bold; margin-bottom: 10px; }
+        .order-card-header .status-pending { color: var(--accent-color); }
+        .order-card-header .status-processing { color: #1890ff; }
+        .order-card-header .status-completed { color: #52c41a; }
+        .order-card-header .status-closed { color: #999999; }
+        .order-card-body { font-size: 14px; color: var(--text-light-color); }
+        .order-card-footer { text-align: right; font-size: 18px; font-weight: bold; margin-top: 10px; }
+        .delete-btn { color: #ff4d4f; font-size: 14px; cursor: pointer; margin-left: 10px; }
+
+        /* --- 缴费明细样式 --- */
+        .cost-detail .list-item span:last-child { font-weight: bold; }
+        .cost-detail .total-row { padding-top: 16px; margin-top: 16px; border-top: 1px dashed var(--border-color); }
+        .cost-detail .total-row span:last-child { color: var(--accent-color); font-size: 20px; }
+        
+        /* --- 活动中心样式 --- */
+        .activity-banner { width: 100%; height: 200px; object-fit: cover; }
+        
+        /* --- 支付详情页样式 --- */
+        #page-payment-detail { padding-bottom: 80px; }
+        #page-payment-detail .payment-footer { position: fixed; bottom: 60px; left:0; right:0; padding: 15px; background: white; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); }
+        
+        /* --- 服务流程样式 --- */
+        .process-steps { display: flex; justify-content: space-between; margin: 20px 0; position: relative; }
+        .process-steps::before { content: ''; position: absolute; top: 15px; left: 0; right: 0; height: 2px; background-color: var(--border-color); z-index: 1; }
+        .process-step { display: flex; flex-direction: column; align-items: center; position: relative; z-index: 2; }
+        .step-icon { width: 30px; height: 30px; border-radius: 50%; background-color: var(--border-color); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+        .step-icon.active { background-color: var(--primary-color); color: white; }
+        .step-label { font-size: 12px; text-align: center; }
+        
+        /* --- 新增参保人表单样式 --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background-color: white; border-radius: 12px; padding: 20px; width: 90%; max-width: 400px; }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .modal-title { font-size: 18px; font-weight: bold; }
+        .modal-close { font-size: 24px; cursor: pointer; }
+        .form-field { margin-bottom: 15px; }
+        .form-field label { display: block; margin-bottom: 5px; font-size: 14px; color: var(--text-light-color); }
+        .form-field input, .form-field select { width: 100%; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 16px; box-sizing: border-box; }
+        
+        /* --- 二维码样式 --- */
+        .qrcode-container { text-align: center; padding: 20px; }
+        .qrcode-container img { max-width: 200px; margin: 0 auto; }
+        .qrcode-container p { margin-top: 15px; font-size: 14px; color: var(--text-light-color); }
+        
+        /* --- 优惠券样式 --- */
+        .coupon-card { border: 1px dashed var(--primary-color); border-radius: 8px; padding: 15px; margin-bottom: 15px; background-color: #fff9e6; }
+        .coupon-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .coupon-amount { font-size: 24px; font-weight: bold; color: var(--accent-color); }
+        .coupon-condition { font-size: 12px; color: var(--text-light-color); }
+        .coupon-validity { font-size: 12px; color: var(--text-light-color); }
+        
+        /* --- 缴纳明细样式 --- */
+        .payment-details { margin-top: 15px; }
+        .payment-item { display: flex; justify-content: space-between; margin-bottom: 8px; }
+        .payment-item .label { color: var(--text-light-color); }
+        .payment-item .value { font-weight: bold; text-align: right; color: var(--accent-color); }
+        .payment-section { margin-bottom: 15px; }
+        .payment-section-title { font-weight: bold; margin-bottom: 8px; }
+        .payment-total { border-top: 1px dashed var(--border-color); padding-top: 10px; margin-top: 10px; }
+        .input-with-hint { display: flex; align-items: center; }
+        
+        /* --- 充值页面样式 --- */
+        .recharge-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+        .recharge-option { border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; text-align: center; cursor: pointer; }
+        .recharge-option.selected { border-color: var(--primary-color); background-color: #fff3e0; }
+        .recharge-amount { font-size: 18px; font-weight: bold; }
+        .recharge-bonus { font-size: 12px; color: var(--primary-color); margin-top: 5px; }
+        .other-amount { margin-top: 15px; }
+        .other-amount input { width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-size: 16px; box-sizing: border-box; }
+        .payment-methods { margin-top: 20px; }
+        .payment-method { display: flex; align-items: center; padding: 15px; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 10px; cursor: pointer; }
+        .payment-method.selected { border-color: var(--primary-color); background-color: #fff3e0; }
+        .payment-method-icon { font-size: 24px; margin-right: 10px; }
+        .payment-method-info { flex: 1; }
+        .payment-method-name { font-weight: bold; }
+        .payment-method-desc { font-size: 12px; color: var(--text-light-color); }
+        .payment-method-radio { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border-color); display: flex; align-items: center; justify-content: center; }
+        .payment-method-radio.selected { background-color: var(--primary-color); border-color: var(--primary-color); }
+        .payment-method-radio.selected::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background-color: white; }
+        
+        /* --- 城市选择器样式 --- */
+        .city-selector { display: none; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .city-selector.expanded { display: flex; }
+        .city-option { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .city-option.selected { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        
+        /* --- 户口类型选择器样式 --- */
+        .household-selector { display: none; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .household-selector.expanded { display: flex; }
+        .household-option { padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; cursor: pointer; }
+        .household-option.selected { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+    </style>
+</head>
+<body>
+
+    <!-- 页面容器 -->
+    <div id="app-container">
+
+        <!-- 首页 (橙黄主题) -->
+        <div id="page-home" class="page active">
+            <div class="title-banner">
+                <h1>才朔社保</h1>
+                <p>专业社保缴纳平台，从此不用担心社保断缴！</p>
+            </div>
+            <div class="promo-banner">
+                <img src="https://cdn.pixabay.com/photo/2017/10/10/21/47/laptop-2838921_1280.jpg" alt="首页Banner">
+            </div>
+            <div class="card">
+                <div class="icon-grid">
+                    <div class="icon-item" onclick="navigateTo('page-service')">
+                        <div>🏠</div>社保缴纳
+                    </div>
+                    <div class="icon-item" onclick="navigateTo('page-service')">
+                        <div>💰</div>公积金缴纳
+                    </div>
+                    <div class="icon-item" onclick="navigateTo('page-activity')">
+                        <div>🎁</div>有奖邀请
+                    </div>
+                    <div class="icon-item" onclick="navigateTo('page-calculator')">
+                        <div>🧮</div>计算社保
+                    </div>
+                    <div class="icon-item" onclick="navigateTo('page-supplement')">
+                        <div>📝</div>社保补缴
+                    </div>
+                </div>
+            </div>
+            <div class="deadline-notice"><span>🗓️</span>&nbsp; 温馨提示：本月社保缴纳截止日期为25号，请及时办理！</div>
+            <div class="ticker-wrap"><div class="ticker"><span>📢 恭喜 138****1234 用户成功缴纳上海社保！ &nbsp;&nbsp;&nbsp; 📢 恭喜 159****5678 用户成功缴纳北京社保！</span></div></div>
+            <div class="card"><h3>政策解读</h3><div class="policy-grid"><div class="policy-card buy-house">买房政策</div><div class="policy-card buy-car">买车政策</div><div class="policy-card school">上学政策</div><div class="policy-card pension">养老政策</div></div></div>
+            <div class="card"><h3>最新社保资讯</h3><div class="list-group"><div class="list-item"><span class="item-title">2024年上海社保基数调整通知</span><span class="item-arrow"></span></div><div class="list-item"><span class="item-title">关于灵活就业人员参保的新规定</span><span class="item-arrow"></span></div></div></div>
+            <div class="card"><h3>为什么选择才朔社保</h3>
+                <div class="advantages-grid">
+                    <div class="advantage-item"><div class="icon">💰</div><h4>价格透明</h4><p>无隐性收费</p></div>
+                    <div class="advantage-item"><div class="icon">⏱️</div><h4>流程透明</h4><p>每步状态可追踪</p></div>
+                    <div class="advantage-item"><div class="icon">💬</div><h4>反馈及时</h4><p>办理结果随时通知</p></div>
+                    <div class="advantage-item"><div class="icon">🛡️</div><h4>安全可靠</h4><p>专业团队保驾护航</p></div>
+                </div>
+            </div>
+            <div class="card"><h3>关于我们</h3><p style="font-size: 14px; color: var(--text-light-color); line-height: 1.6;">才朔社保是专业正规的线上社保服务平台，为用户提供基于真实雇佣关系的社保缴纳、公积金缴纳、个税缴纳等服务，覆盖全国主要城市，1分钟即可在线续缴！</p></div>
+        </div>
+
+        <!-- 缴社保 (增加残保金) -->
+        <div id="page-service" class="page">
+            <div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>服务下单</div>
+            <div class="card">
+                <div class="form-group">
+                    <label>参保人</label>
+                    <span style="color: var(--primary-color)">宋斌斌 &gt;</span>
+                </div>
+                <div class="form-group">
+                    <label>身份证号码</label>
+                    <span>340826199001012617</span>
+                </div>
+                <div class="form-group">
+                    <label>参保地区</label>
+                    <div>
+                        <span id="current_city" class="value-display">上海</span>
+                        <span class="month-toggle" onclick="toggleCitySelector()">选择</span>
+                    </div>
+                    <div id="city_selector" class="city-selector">
+                        <!-- 城市选项将通过JS动态生成 -->
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>户口类型</label>
+                    <div>
+                        <span id="current_household" class="value-display">本地城镇</span>
+                        <span class="month-toggle" onclick="toggleHouseholdSelector()">选择</span>
+                    </div>
+                    <div id="household_selector" class="household-selector">
+                        <!-- 户口类型选项将通过JS动态生成 -->
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="form-group">
+                    <label>缴纳社保</label>
+                    <div class="value-display">缴纳</div>
+                </div>
+                <div class="form-group">
+                    <label>社保基数</label>
+                    <div class="input-with-hint">
+                        <input type="number" id="ss_base" value="7460" oninput="calculatePaymentDetails()">
+                        <span class="hint-text">最低</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>缴纳月份</label>
+                    <div>
+                        <span id="ss_current_month" class="value-display">2025年7月</span>
+                        <span class="month-toggle" onclick="toggleMonthSelector('ss')">选择</span>
+                    </div>
+                    <div id="ss_month_selector" class="month-selector">
+                        <!-- 月份选项将通过JS动态生成 -->
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>缴纳公积金</label>
+                    <div class="toggle-switch" onclick="togglePF()">
+                        <div class="toggle-btn active" id="pf-pay">缴纳</div>
+                        <div class="toggle-btn" id="pf-no-pay">不缴纳</div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>公积金基数</label>
+                    <div class="input-with-hint">
+                        <input type="number" id="pf_base" value="2690" oninput="calculatePaymentDetails()">
+                        <span class="hint-text">最低</span>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>缴纳月份</label>
+                    <div>
+                        <span id="pf_current_month" class="value-display">2025年7月</span>
+                        <span class="month-toggle" onclick="toggleMonthSelector('pf')">选择</span>
+                    </div>
+                    <div id="pf_month_selector" class="month-selector">
+                        <!-- 月份选项将通过JS动态生成 -->
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="form-group">
+                    <label>代发工资</label>
+                    <div class="value-display">发放</div>
+                </div>
+                <div class="form-group">
+                    <label>工资金额</label>
+                    <div class="input-with-hint">
+                        <input type="number" id="salary_amount" value="2690" oninput="calculatePaymentDetails()">
+                        <span class="hint-text">最低</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card cost-detail">
+                <h3>缴纳明细</h3>
+                <div id="payment_details">
+                    <!-- 缴纳明细将通过JS动态生成 -->
+                </div>
+            </div>
+            <div style="padding: 15px;">
+                <div class="btn" onclick="navigateTo('page-order-confirm')">计算订单金额</div>
+            </div>
+        </div>
+        
+        <!-- 其他所有页面占位符，其内容将由JS填充 -->
+        <div id="page-me" class="page"></div>
+        <div id="page-activity" class="page"></div>
+        <div id="page-info-management" class="page"></div>
+        <div id="page-pending-payment" class="page"></div>
+        <div id="page-payment-detail" class="page"></div>
+        <div id="page-calculator" class="page"></div>
+        <div id="page-profile" class="page"></div>
+        <div id="page-insured-person" class="page"></div>
+        <div id="page-invoice" class="page"></div>
+        <div id="page-withdrawal-account" class="page"></div>
+        <div id="page-faq" class="page"></div>
+        <div id="page-settings" class="page"></div>
+        <div id="page-order-processing" class="page"></div>
+        <div id="page-order-completed" class="page"></div>
+        <div id="page-order-closed" class="page"></div>
+        <div id="page-supplement" class="page"></div>
+        <div id="page-order-confirm" class="page"></div>
+        <div id="page-customer-service" class="page"></div>
+        <div id="page-coupon" class="page"></div>
+        <div id="page-service-process" class="page"></div>
+        <div id="page-recharge" class="page"></div>
+    </div>
+
+    <!-- 底部导航栏 (已交换缴社保和活动中心的位置) -->
+    <div class="tab-bar">
+        <div class="tab-item active" onclick="navigateTab('page-home')"><div class="icon">🏠</div><span>首页</span></div>
+        <div class="tab-item" onclick="navigateTab('page-service')"><div class="icon">📄</div><span>缴社保</span></div>
+        <div class="tab-item" onclick="navigateTab('page-activity')"><div class="icon">🎁</div><span>活动中心</span></div>
+        <div class="tab-item" onclick="navigateTab('page-me')"><div class="icon">👤</div><span>我的</span></div>
+    </div>
+
+    <!-- 新增参保人模态框 -->
+    <div id="add-insured-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="modal-title">新增参保人</div>
+                <div class="modal-close" onclick="closeModal('add-insured-modal')">&times;</div>
+            </div>
+            <div class="form-field">
+                <label>姓名</label>
+                <input type="text" id="insured-name" placeholder="请输入姓名">
+            </div>
+            <div class="form-field">
+                <label>身份证号码</label>
+                <input type="text" id="insured-id" placeholder="请输入身份证号码">
+            </div>
+            <div class="form-field">
+                <label>户籍类型</label>
+                <select id="insured-household">
+                    <option value="local-urban">本地城镇</option>
+                    <option value="local-rural">本地农村</option>
+                    <option value="nonlocal-urban">外地城镇</option>
+                    <option value="nonlocal-rural">外地农村</option>
+                    <option value="foreign">外国户籍</option>
+                </select>
+            </div>
+            <div style="margin-top: 20px;">
+                <div class="btn" onclick="saveInsuredPerson()">保存</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 导航与页面显示JS ---
+        let currentPage = 'page-home';
+        const historyStack = [];
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) { targetPage.classList.add('active'); }
+            currentPage = pageId;
+            window.scrollTo(0, 0);
+            if (pageId === 'page-service') { 
+                initSelectors();
+                calculatePaymentDetails();
+            }
+        }
+        function updateTabs(pageId) {
+            document.querySelectorAll('.tab-item').forEach(tab => tab.classList.remove('active'));
+            const mainPages = ['page-home', 'page-service', 'page-activity', 'page-me']; // 注意这里顺序已调整
+            const tabIndex = mainPages.indexOf(pageId);
+            if (tabIndex > -1) { document.querySelectorAll('.tab-item')[tabIndex].classList.add('active'); }
+        }
+        function navigateTo(pageId) { if (pageId === currentPage) return; historyStack.push(currentPage); showPage(pageId); updateTabs(pageId); }
+        function navigateTab(pageId) { if (pageId === currentPage && historyStack.length === 0) return; historyStack.length = 0; showPage(pageId); updateTabs(pageId); }
+        function goBack() { if (historyStack.length > 0) { const prevPage = historyStack.pop(); showPage(prevPage); updateTabs(prevPage); } else { navigateTab('page-home'); } }
+        function logout() { if (confirm("您确定要退出登录吗？")) { alert("已退出登录 (模拟)"); navigateTab('page-home'); } }
+        
+        // --- 选择器初始化 ---
+        function initSelectors() {
+            // 初始化城市选择器
+            const cities = ['上海', '北京', '广州', '深圳', '成都', '苏州', '长沙', '重庆'];
+            const citySelector = document.getElementById('city_selector');
+            citySelector.innerHTML = '';
+            
+            cities.forEach(city => {
+                const cityOption = document.createElement('div');
+                cityOption.className = 'city-option';
+                cityOption.textContent = city;
+                cityOption.onclick = function() {
+                    document.querySelectorAll('#city_selector .city-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    document.getElementById('current_city').textContent = city;
+                    toggleCitySelector();
+                };
+                
+                // 默认选中上海
+                if (city === '上海') {
+                    cityOption.classList.add('selected');
+                }
+                
+                citySelector.appendChild(cityOption);
+            });
+            
+            // 初始化户口类型选择器
+            const households = ['本地城镇', '本地农村', '外地城镇', '外地农村', '外国国籍'];
+            const householdSelector = document.getElementById('household_selector');
+            householdSelector.innerHTML = '';
+            
+            households.forEach(household => {
+                const householdOption = document.createElement('div');
+                householdOption.className = 'household-option';
+                householdOption.textContent = household;
+                householdOption.onclick = function() {
+                    document.querySelectorAll('#household_selector .household-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    document.getElementById('current_household').textContent = household;
+                    toggleHouseholdSelector();
+                };
+                
+                // 默认选中本地城镇
+                if (household === '本地城镇') {
+                    householdOption.classList.add('selected');
+                }
+                
+                householdSelector.appendChild(householdOption);
+            });
+            
+            // 初始化月份选择器
+            const currentDate = new Date();
+            const currentYear = currentDate.getFullYear();
+            const currentMonth = currentDate.getMonth() + 1;
+            
+            // 设置当前月份显示
+            document.getElementById('ss_current_month').textContent = `${currentYear}年${currentMonth}月`;
+            document.getElementById('pf_current_month').textContent = `${currentYear}年${currentMonth}月`;
+            
+            // 生成社保月份选择器
+            const ssMonthSelector = document.getElementById('ss_month_selector');
+            ssMonthSelector.innerHTML = '';
+            
+            for (let i = 0; i < 6; i++) {
+                const month = (currentMonth + i) % 12 || 12;
+                const year = currentYear + Math.floor((currentMonth + i - 1) / 12);
+                const monthText = `${year}年${month}月`;
+                const monthValue = `${year}-${month.toString().padStart(2, '0')}`;
+                
+                const monthOption = document.createElement('div');
+                monthOption.className = 'month-option';
+                monthOption.textContent = monthText;
+                monthOption.dataset.value = monthValue;
+                monthOption.onclick = function() {
+                    // 单选逻辑
+                    document.querySelectorAll('#ss_month_selector .month-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    document.getElementById('ss_current_month').textContent = monthText;
+                    toggleMonthSelector('ss');
+                    calculatePaymentDetails();
+                };
+                
+                // 默认选中当前月份
+                if (i === 0) {
+                    monthOption.classList.add('selected');
+                }
+                
+                ssMonthSelector.appendChild(monthOption);
+            }
+            
+            // 生成公积金月份选择器
+            const pfMonthSelector = document.getElementById('pf_month_selector');
+            pfMonthSelector.innerHTML = '';
+            
+            for (let i = 0; i < 6; i++) {
+                const month = (currentMonth + i) % 12 || 12;
+                const year = currentYear + Math.floor((currentMonth + i - 1) / 12);
+                const monthText = `${year}年${month}月`;
+                const monthValue = `${year}-${month.toString().padStart(2, '0')}`;
+                
+                const monthOption = document.createElement('div');
+                monthOption.className = 'month-option';
+                monthOption.textContent = monthText;
+                monthOption.dataset.value = monthValue;
+                monthOption.onclick = function() {
+                    // 单选逻辑
+                    document.querySelectorAll('#pf_month_selector .month-option').forEach(opt => {
+                        opt.classList.remove('selected');
+                    });
+                    this.classList.add('selected');
+                    document.getElementById('pf_current_month').textContent = monthText;
+                    toggleMonthSelector('pf');
+                    calculatePaymentDetails();
+                };
+                
+                // 默认选中当前月份
+                if (i === 0) {
+                    monthOption.classList.add('selected');
+                }
+                
+                pfMonthSelector.appendChild(monthOption);
+            }
+        }
+        
+        // --- 切换城市选择器显示 ---
+        function toggleCitySelector() {
+            const selector = document.getElementById('city_selector');
+            selector.classList.toggle('expanded');
+        }
+        
+        // --- 切换户口类型选择器显示 ---
+        function toggleHouseholdSelector() {
+            const selector = document.getElementById('household_selector');
+            selector.classList.toggle('expanded');
+        }
+        
+        // --- 切换月份选择器显示 ---
+        function toggleMonthSelector(type) {
+            const selector = document.getElementById(`${type}_month_selector`);
+            selector.classList.toggle('expanded');
+        }
+        
+        // --- 切换公积金缴纳状态 ---
+        function togglePF() {
+            const payBtn = document.getElementById('pf-pay');
+            const noPayBtn = document.getElementById('pf-no-pay');
+            
+            payBtn.classList.toggle('active');
+            noPayBtn.classList.toggle('active');
+            
+            calculatePaymentDetails();
+        }
+        
+        // --- 缴纳明细计算 ---
+        function calculatePaymentDetails() {
+            const ssBase = parseFloat(document.getElementById('ss_base').value) || 0;
+            const pfBase = parseFloat(document.getElementById('pf_base').value) || 0;
+            const salaryAmount = parseFloat(document.getElementById('salary_amount').value) || 0;
+            const isPFActive = document.getElementById('pf-pay').classList.contains('active');
+            
+            // 计算各项费用 (根据图2的比例)
+            const ssTotal = ssBase * 0.364; // 根据图2的2715.44/7460≈0.364
+            const pension = ssBase * 0.24;  // 1790.40/7460≈0.24
+            const medical = ssBase * 0.11;  // 820.60/7460≈0.11
+            const unemployment = ssBase * 0.01; // 74.60/7460≈0.01
+            const injury = ssBase * 0.004;  // 29.84/7460≈0.004
+            const maternity = 0; // 图2中为0
+            const largeMedical = 0; // 图2中为0
+            
+            const pfTotal = isPFActive ? pfBase * 0.14 : 0; // 图2中376/2690≈0.14
+            
+            const paymentDetails = document.getElementById('payment_details');
+            paymentDetails.innerHTML = '';
+            
+            // 添加社保明细
+            if (ssTotal > 0) {
+                const ssSection = document.createElement('div');
+                ssSection.className = 'payment-section';
+                
+                const ssTitle = document.createElement('div');
+                ssTitle.className = 'payment-section-title';
+                ssTitle.textContent = `社保金额 ￥${ssTotal.toFixed(2)} × 1`;
+                ssSection.appendChild(ssTitle);
+                
+                addPaymentItem(ssSection, '养老', pension);
+                addPaymentItem(ssSection, '医疗', medical);
+                addPaymentItem(ssSection, '失业', unemployment);
+                addPaymentItem(ssSection, '工伤', injury);
+                addPaymentItem(ssSection, '生育', maternity);
+                addPaymentItem(ssSection, '大额医疗', largeMedical);
+                
+                paymentDetails.appendChild(ssSection);
+            }
+            
+            // 添加公积金明细
+            if (isPFActive && pfTotal > 0) {
+                const pfSection = document.createElement('div');
+                pfSection.className = 'payment-section';
+                
+                const pfTitle = document.createElement('div');
+                pfTitle.className = 'payment-section-title';
+                pfTitle.textContent = `公积金金额 ￥${pfTotal.toFixed(2)} × 1`;
+                pfSection.appendChild(pfTitle);
+                
+                // 公积金只有一个总额
+                addPaymentItem(pfSection, '公积金', pfTotal);
+                
+                paymentDetails.appendChild(pfSection);
+            }
+            
+            // 添加工资明细
+            if (salaryAmount > 0) {
+                const salarySection = document.createElement('div');
+                salarySection.className = 'payment-section';
+                
+                const salaryTitle = document.createElement('div');
+                salaryTitle.className = 'payment-section-title';
+                salaryTitle.textContent = `工资金额 ￥${salaryAmount.toFixed(2)} × 1`;
+                salarySection.appendChild(salaryTitle);
+                
+                // 工资只有一个总额
+                addPaymentItem(salarySection, '工资', salaryAmount);
+                
+                paymentDetails.appendChild(salarySection);
+            }
+            
+            // 添加总计
+            const totalSection = document.createElement('div');
+            totalSection.className = 'payment-total';
+            
+            const total = ssTotal + pfTotal + salaryAmount;
+            addPaymentItem(totalSection, '总计（不包含服务费）', total, true);
+            
+            paymentDetails.appendChild(totalSection);
+        }
+        
+        // --- 添加缴纳明细项 ---
+        function addPaymentItem(container, name, amount, isTotal = false) {
+            const item = document.createElement('div');
+            item.className = 'payment-item';
+            
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.textContent = name;
+            
+            const value = document.createElement('div');
+            value.className = 'value';
+            value.textContent = `￥${amount.toFixed(2)}`;
+            
+            if (isTotal) {
+                value.style.color = 'var(--accent-color)';
+                value.style.fontSize = '18px';
+                value.style.fontWeight = 'bold';
+            }
+            
+            item.appendChild(label);
+            item.appendChild(value);
+            container.appendChild(item);
+        }
+        
+        // --- 显示模态框 ---
+        function showModal(modalId) {
+            document.getElementById(modalId).style.display = 'flex';
+        }
+        
+        // --- 关闭模态框 ---
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+        }
+        
+        // --- 保存参保人信息 ---
+        function saveInsuredPerson() {
+            const name = document.getElementById('insured-name').value;
+            const id = document.getElementById('insured-id').value;
+            const household = document.getElementById('insured-household').value;
+            
+            if (!name || !id) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            // 在实际应用中，这里应该发送数据到服务器
+            alert('参保人信息已保存');
+            closeModal('add-insured-modal');
+            
+            // 清空表单
+            document.getElementById('insured-name').value = '';
+            document.getElementById('insured-id').value = '';
+            document.getElementById('insured-household').value = 'local-urban';
+        }
+        
+        // --- 删除订单 ---
+        function deleteOrder(orderId) {
+            if (confirm('确定要删除此订单吗？')) {
+                // 在实际应用中，这里应该发送删除请求到服务器
+                alert('订单已删除');
+            }
+        }
+        
+        // --- 选择充值金额 ---
+        function selectRechargeAmount(amount) {
+            document.querySelectorAll('.recharge-option').forEach(option => {
+                option.classList.remove('selected');
+            });
+            event.currentTarget.classList.add('selected');
+        }
+        
+        // --- 选择支付方式 ---
+        function selectPaymentMethod(method) {
+            document.querySelectorAll('.payment-method').forEach(methodEl => {
+                methodEl.classList.remove('selected');
+            });
+            document.querySelectorAll('.payment-method-radio').forEach(radio => {
+                radio.classList.remove('selected');
+            });
+            
+            event.currentTarget.classList.add('selected');
+            event.currentTarget.querySelector('.payment-method-radio').classList.add('selected');
+        }
+        
+        // --- 页面填充 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const pageContents = {
+                 'page-me': `<div class="user-header" onclick="navigateTo('page-profile')"><img src="https://cdn.pixabay.com/photo/2016/11/21/12/42/beard-1845166_1280.jpg" alt="avatar"><div class="user-info"><h3>Hi~, 宋斌斌</h3><p>优惠券: 1 | 余额: ¥0.00</p></div></div><div class="card"><div class="asset-grid"><div onclick="navigateTo('page-coupon')">我的优惠券</div><div onclick="navigateTo('page-activity')">邀请返现</div><div onclick="navigateTo('page-customer-service')">专属客服</div></div></div><div class="card"><div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;"><h4>我的订单</h4><span style="color: var(--text-light-color); font-size: 14px;">查看全部 &gt;</span></div><div class="order-status"><div class="status-item" onclick="navigateTo('page-pending-payment')"><div>🔔</div>待支付</div><div class="status-item" onclick="navigateTo('page-order-processing')"><div>⚙️</div>服务中</div><div class="status-item" onclick="navigateTo('page-order-completed')"><div>✅</div>已完成</div><div class="status-item" onclick="navigateTo('page-order-closed')"><div>❌</div>已关闭</div></div></div><div class="card list-group"><div class="list-item" onclick="navigateTo('page-info-management')"><span class="item-title">信息管理</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-invoice')"><span class="item-title">发票管理</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-recharge')"><span class="item-title">账户充值</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-faq')"><span class="item-title">常见问题</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-settings')"><span class="item-title">系统设置</span><span class="item-arrow"></span></div></div><div style="padding: 0 15px 15px;"><div class="btn btn-secondary" onclick="logout()">退出登录</div></div>`,
+                 'page-activity': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>活动中心</div><img src="https://cdn.pixabay.com/photo/2016/11/22/19/15/hand-1850120_1280.jpg" alt="活动Banner" class="activity-banner"><div class="card" style="text-align:center; border: 2px solid var(--accent-color);"><h2 style="color: var(--accent-color); margin-top: 0;">邀请好友领红包</h2><p>2名好友注册即领 <strong>10元</strong> 优惠券</p></div><div class="card" style="text-align:center; border: 2px solid var(--accent-color); margin-top:15px;"><h2 style="color: var(--accent-color); margin-top: 0;">邀请好友领红包</h2><p>1名好友支付成功可领取 <strong>30元</strong> 优惠券</p></div><div style="padding:15px;"><div class="btn" onclick="alert('分享链接已生成 (模拟)')">立即邀请</div></div>`,
+                 'page-info-management': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>信息管理</div><div class="card list-group"><div class="list-item" onclick="navigateTo('page-profile')"><span class="item-title">个人资料</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-insured-person')"><span class="item-title">我的参保人</span><span class="item-arrow"></span></div><div class="list-item" onclick="navigateTo('page-withdrawal-account')"><span class="item-title">提现账号管理</span><span class="item-arrow"></span></div><div class="list-item" onclick="alert('功能开发中')"><span class="item-title">邮寄地址管理</span><span class="item-arrow"></span></div></div>`,
+                 'page-pending-payment': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>待支付订单</div><div style="padding: 15px;"><div class="order-card"><div class="order-card-header"><span>社保代缴<span class="delete-btn" onclick="deleteOrder('order1')">删除</span></span><span class="status-pending">待支付</span></div><div class="order-card-body"><p style="margin: 5px 0;">参保人：宋斌斌</p><p style="margin: 5px 0;">缴纳周期：2025-12 (1个月)</p></div><div class="order-card-footer">¥2988.44</div></div></div>`,
+                 'page-payment-detail': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>订单详情</div><div class="card"><div style="text-align: center; padding: 20px 0;"><h2 style="color: var(--accent-color); margin:0;">等待支付</h2><p style="color: var(--text-light-color);">请在 29分59秒 内完成支付</p></div><div class="list-group"><div class="list-item"><span class="item-title" style="color: var(--text-light-color);">订单金额</span><span>¥2988.44</span></div><div class="list-item"><span class="item-title" style="color: var(--text-light-color);">订单类型</span><span>社保代缴</span></div><div class="list-item"><span class="item-title" style="color: var(--text-light-color);">参 保 人</span><span>宋斌斌</span></div><div class="list-item"><span class="item-title" style="color: var(--text-light-color);">订单编号</span><span>CS202310270001</span></div><div class="list-item"><span class="item-title" style="color: var(--text-light-color);">创建时间</span><span>2023-10-27 10:30</span></div></div></div><div class="payment-footer"><div class="btn" onclick="alert('正在唤起微信支付...(模拟)')">立即支付 ¥2988.44</div></div>`,
+                 'page-calculator': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>社保计算器</div><div class="card"><div class="form-group"><label>选择城市</label><span>上海 &gt;</span></div><div class="form-group"><label>户口类型</label><span>本地城镇 &gt;</span></div><div class="form-group"><label>社保基数</label><input type="text" placeholder="请输入"></div><div class="form-group"><label>公积金基数</label><input type="text" placeholder="请输入"></div></div><div style="padding: 15px;"><div class="btn" onclick="alert('计算结果仅为模拟展示')">开始计算</div></div>`,
+                 'page-profile': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>个人资料</div><div class="card list-group"><div class="list-item"><span class="item-title">头像</span><span>(可修改) &gt;</span></div><div class="list-item"><span class="item-title">昵称</span><span>宋斌斌 &gt;</span></div><div class="list-item"><span class="item-title">手机号</span><span>132****2720 &gt;</span></div><div class="list-item"><span class="item-title">实名信息</span><span>已认证 &gt;</span></div><div class="list-item"><span class="item-title">户籍类型</span><span>本地城镇 &gt;</span></div><div class="list-item"><span class="item-title">身份证号码</span><span>340826199001012617</span></div></div>`,
+                 'page-insured-person': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>我的参保人</div><div class="card"><div style="display: flex; justify-content: space-between; align-items: center;"><h4 style="margin:0 0 5px;">宋斌斌</h4><div><span class="btn-small btn-secondary" style="margin-right: 10px;" onclick="alert('进入编辑模式')">编辑</span><span class="btn-small btn-secondary" onclick="deleteOrder('insured1')">删除</span></div></div><p style="color: var(--text-light-color); margin:5px 0 0;">340826199001012617 | 本地城镇</p></div><div style="padding: 15px;"><div class="btn btn-secondary" onclick="showModal('add-insured-modal')">+ 添加参保人</div></div>`,
+                 'page-invoice': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>发票管理</div><p style="text-align: center; color: var(--text-light-color); padding: 20px;">暂无可开发票</p>`,
+                 'page-withdrawal-account': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>提现账号管理</div><p style="text-align: center; color: var(--text-light-color); padding: 20px;">暂无提现账号</p><div style="padding: 15px;"><div class="btn">+ 添加提现账号</div></div>`,
+                 'page-faq': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>常见问题</div><div class="card"><details><summary style="font-weight: bold; padding: 10px 0; cursor: pointer;">社保断缴有什么影响？</summary><p style="padding-top: 10px; border-top: 1px solid var(--border-color); color: var(--text-light-color); line-height: 1.6;">影响买房、买车摇号、子女上学、积分落户等资格，同时医疗保险断缴后无法享受医保报销。</p></details><details><summary style="font-weight: bold; padding: 10px 0; cursor: pointer;">如何选择缴纳基数？</summary><p style="padding-top: 10px; border-top: 1px solid var(--border-color); color: var(--text-light-color); line-height: 1.6;">缴纳基数通常在当地社会平均工资的60%-300%之间选择。基数越高，个人和单位缴纳费用越多，未来享受的养老金和医保待遇也越高。</p></details></div>`,
+                 'page-settings': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>系统设置</div><div class="card list-group"><div class="list-item"><span class="item-title">消息推送设置</span><span class="item-arrow"></span></div><div class="list-item" onclick="alert('缓存已清除')"><span class="item-title">清除缓存</span><span class="item-arrow"></span></div><div class="list-item"><span class="item-title">隐私政策</span><span class="item-arrow"></span></div><div class="list-item"><span class="item-title">用户服务协议</span><span class="item-arrow"></span></div><div class="list-item"><span class="item-title">关于才朔社保</span><span>V1.0.0</span></div></div>`,
+                 'page-order-processing': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>服务中订单</div><div style="padding: 15px;"><div class="order-card" onclick="navigateTo('page-service-process')"><div class="order-card-header"><span>社保代缴</span><span class="status-processing">服务中</span></div><div class="order-card-body"><p style="margin: 5px 0;">参保人：宋斌斌</p><p style="margin: 5px 0;">缴纳周期：2025-11 (1个月)</p><p style="margin: 5px 0; color: var(--primary-color);">当前状态：已增员</p></div><div class="order-card-footer">¥2988.44</div></div></div>`,
+                 'page-order-completed': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>已完成订单</div><div style="padding: 15px;"><div class="order-card"><div class="order-card-header"><span>社保代缴</span><span class="status-completed">已完成</span></div><div class="order-card-body"><p style="margin: 5px 0;">参保人：宋斌斌</p><p style="margin: 5px 0;">缴纳周期：2025-10 (1个月)</p><p style="margin: 5px 0;">完成时间：2025-11-05</p></div><div class="order-card-footer">¥2988.44</div></div></div>`,
+                 'page-order-closed': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>已关闭订单</div><div style="padding: 15px;"><div class="order-card"><div class="order-card-header"><span>社保代缴</span><span class="status-closed">已关闭</span></div><div class="order-card-body"><p style="margin: 5px 0;">参保人：宋斌斌</p><p style="margin: 5px 0;">缴纳周期：2025-09 (1个月)</p><p style="margin: 5px 0;">关闭原因：用户取消</p></div><div class="order-card-footer">¥2988.44</div></div></div>`,
+                 'page-supplement': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>社保补缴</div><div class="card"><div class="qrcode-container"><p>由于全国各地社保补缴政策不同，需要社保补缴的客户，请扫描下方二维码，加社保老师进行一对一咨询</p><img src="https://example.com/your-qr-code.png" alt="社保老师二维码"><p>扫描二维码添加社保老师</p></div></div>`,
+                 'page-order-confirm': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>订单确认</div><div class="card"><h3>费用明细</h3><div class="list-group"><div class="list-item"><span class="item-title">社保费用</span><span id="confirm_ss_cost">¥0.00</span></div><div class="list-item"><span class="item-title">公积金费用</span><span id="confirm_pf_cost">¥0.00</span></div><div class="list-item"><span class="item-title">工资费用</span><span id="confirm_salary_cost">¥0.00</span></div><div class="list-item"><span class="item-title">残保金</span><span>¥110.00</span></div><div class="list-item"><span class="item-title">服务费</span><span>¥180.00</span></div><div class="service-fee-note">包含社保、公积金缴纳、薪资代发及个税申报三项服务</div><div class="list-item total-row"><span class="item-title">合计支付</span><span id="confirm_total_cost">¥0.00</span></div></div></div><div class="card"><div class="list-group"><div class="list-item"><span class="item-title">余额</span><span>¥0.00</span></div><div class="list-item"><span class="item-title">优惠券</span><span>¥0.00</span></div></div></div><div class="checkbox-container"><input type="checkbox" id="agree-terms"><label for="agree-terms">已同意<a href="#" style="color: var(--primary-color);">用户协议</a>和<a href="#" style="color: var(--primary-color);">隐私条款</a></label></div><div style="padding: 15px;"><div class="btn" onclick="alert('支付成功 (模拟)')">立即支付</div></div>`,
+                 'page-customer-service': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>专属客服</div><div class="card"><div class="qrcode-container"><h3>才朔社保-全国性专业正规的社保缴纳平台</h3><p>扫码添加好友，对接您的专属社保老师</p><img src="https://example.com/your-qr-code.png" alt="专属客服二维码"><p>扫描二维码添加专属社保老师</p></div></div>`,
+                 'page-coupon': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>我的优惠券</div><div style="padding: 15px;"><div class="coupon-card"><div class="coupon-header"><div class="coupon-amount">¥10</div><div class="coupon-condition">满100元可用</div></div><div class="coupon-validity">有效期至 2025-12-31</div></div><div class="coupon-card"><div class="coupon-header"><div class="coupon-amount">¥30</div><div class="coupon-condition">邀请好友获得</div></div><div class="coupon-validity">有效期至 2025-12-31</div></div></div>`,
+                 'page-service-process': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>服务流程</div><div class="card"><div class="process-steps"><div class="process-step"><div class="step-icon active">1</div><div class="step-label">收到款项</div></div><div class="process-step"><div class="step-icon active">2</div><div class="step-label">已增员</div></div><div class="process-step"><div class="step-icon">3</div><div class="step-label">缴纳完成</div></div><div class="process-step"><div class="step-icon">4</div><div class="step-label">凭证下发</div></div></div></div>`,
+                 'page-recharge': `<div class="header"><a href="#" class="back-btn" onclick="goBack()">&lt;</a>账户充值</div><div class="card"><h3>选择充值金额</h3><div class="recharge-options"><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥300</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥500</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥1000</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥3000</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥5000</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥8000</div></div><div class="recharge-option" onclick="selectRechargeAmount(this)"><div class="recharge-amount">¥10000</div></div></div><div class="other-amount"><input type="number" placeholder="其他金额"></div></div><div class="card"><h3>选择支付方式</h3><div class="payment-methods"><div class="payment-method" onclick="selectPaymentMethod(this)"><div class="payment-method-icon">💳</div><div class="payment-method-info"><div class="payment-method-name">微信支付</div><div class="payment-method-desc">推荐使用，安全快捷</div></div><div class="payment-method-radio selected"></div></div><div class="payment-method" onclick="selectPaymentMethod(this)"><div class="payment-method-icon">🏦</div><div class="payment-method-info"><div class="payment-method-name">银行卡支付</div><div class="payment-method-desc">支持储蓄卡和信用卡</div></div><div class="payment-method-radio"></div></div></div></div><div style="padding: 15px;"><div class="btn" onclick="alert('充值成功 (模拟)')">立即充值</div></div>`
+            };
+            for (const pageId in pageContents) {
+                const pageElement = document.getElementById(pageId);
+                if (pageElement) {
+                    pageElement.innerHTML = pageContents[pageId];
+                }
+            }
+            
+            // 初始化订单确认页面的数据
+            updateOrderConfirmPage();
+        });
+        
+        // --- 更新订单确认页面数据 ---
+        function updateOrderConfirmPage() {
+            const ssBase = parseFloat(document.getElementById('ss_base').value) || 0;
+            const pfBase = parseFloat(document.getElementById('pf_base').value) || 0;
+            const salaryAmount = parseFloat(document.getElementById('salary_amount').value) || 0;
+            const isPFActive = document.getElementById('pf-pay').classList.contains('active');
+            
+            // 计算各项费用
+            const ssTotal = ssBase * 0.364;
+            const pfTotal = isPFActive ? pfBase * 0.14 : 0;
+            const disabilityCost = 110.00;
+            const serviceFee = 180.00;
+            const totalCost = ssTotal + pfTotal + salaryAmount + disabilityCost + serviceFee;
+            
+            // 更新页面显示
+            document.getElementById('confirm_ss_cost').textContent = `¥${ssTotal.toFixed(2)}`;
+            document.getElementById('confirm_pf_cost').textContent = `¥${pfTotal.toFixed(2)}`;
+            document.getElementById('confirm_salary_cost').textContent = `¥${salaryAmount.toFixed(2)}`;
+            document.getElementById('confirm_total_cost').textContent = `¥${totalCost.toFixed(2)}`;
+            
+            // 更新支付按钮文本
+            const payButton = document.querySelector('#page-order-confirm .btn');
+            if (payButton) {
+                payButton.textContent = `立即支付 ¥${totalCost.toFixed(2)}`;
+            }
+        }
+        
+        // 在页面跳转时更新订单确认页面数据
+        const originalNavigateTo = navigateTo;
+        navigateTo = function(pageId) {
+            originalNavigateTo(pageId);
+            if (pageId === 'page-order-confirm') {
+                updateOrderConfirmPage();
+            }
+        };
+    </script>
+
+</body>
+</html>
